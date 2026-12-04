@@ -1,0 +1,1 @@
+"""Shared Pool project utilities."""

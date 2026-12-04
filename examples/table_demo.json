@@ -1,0 +1,8 @@
+{
+  "type": "table_state",
+  "frame": "T",
+  "balls": [
+    {"class": "cue", "x": 0.2535, "y": 0.224},
+    {"class": "blue-solid", "number": 2, "x": 0.45, "y": 0.224}
+  ]
+}

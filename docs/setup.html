@@ -27,7 +27,7 @@ uv python install 3.14</code></pre>
 
 <section id="demo">
   <h2>2. 로봇 없이 먼저 실행</h2>
-  <pre><code>uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\run_with_robot.py --robot-python $robotPython --points .\examples\table_demo.npz --demo-shot 0 1</code></pre>
+  <pre><code>uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\run_with_robot.py --robot-python $robotPython --points .\examples\table_demo.npz --state .\examples\table_demo.json --demo-shot 0 1</code></pre>
   <p>오른쪽 패널에 <code>table_demo.npz</code>와 시뮬레이션 모드가 보입니다. 예제는 합성 교시점과 공 배치를 사용합니다. <strong>보내기 → 조합 선택 → MuJoCo 미리보기</strong>를 차례로 확인합니다.</p>
 </section>
 
@@ -42,7 +42,7 @@ uv python install 3.14</code></pre>
   <pre><code>$env:INDY_ROBOT_IP = Read-Host 'IndyDCP 제어기 IP'
 Test-NetConnection -ComputerName $env:INDY_ROBOT_IP -Port 6066</code></pre>
   <p>실기 실행과 교시 명령은 IP가 설정된 같은 PowerShell에서 실행합니다. 현재 장비의 툴 기하를 <code>robot/runtime/src/utils/config.py</code>의 <code>TCP_Z_ROT_DEG</code>와 <code>TCP_OFFSET_M</code>에 입력합니다. 회전은 플랜지 로컬 +Z 기준 도 단위이며, XYZ는 회전시켜 정렬한 Tool 축 기준 m 단위입니다.</p>
-  <p>전체 프로젝트의 하위 폴더에서 직접 실행하는 구성이라면 공유 설정은 상위 프로젝트의 <code>src/utils/config.py</code>에 있습니다.</p>
+  <p>MuJoCo와 GUI 조준 검사는 저장소의 <code>assets/</code>에 있는 동일한 툴과 테이블 모델을 읽습니다.</p>
 </section>
 
 <section id="vision">

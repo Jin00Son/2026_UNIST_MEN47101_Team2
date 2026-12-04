@@ -6,12 +6,12 @@ import sys
 
 DEPLOYMENT = Path(__file__).resolve().parents[1]
 RUNTIME = Path(__file__).resolve().parent / "runtime"
-for root in (RUNTIME, *DEPLOYMENT.parents):
-    if (root / "src" / "utils" / "simulation.py").is_file():
-        sys.path.insert(0, str(root))
+sys.path.insert(0, str(RUNTIME))
+# Keep an existing lab SDK discoverable when running from the full project layout.
+for root in DEPLOYMENT.parents:
+    if (root / "src" / "indy_utils" / "indydcp_client.py").is_file():
+        sys.path.append(str(root))
         break
-else:
-    raise RuntimeError("Keep the deployment beside the project runtime or use the packaged release")
 
 CALIBRATION = DEPLOYMENT / "calibration"
 OUTBOX = DEPLOYMENT / "gui" / "outbox"

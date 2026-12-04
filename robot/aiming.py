@@ -6,19 +6,18 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from . import settings as cfg
-from src.utils.config import SIM
+from src.utils.config import ASSETS
 from src.utils.stroke_geometry import brake_lift_fraction, stroke_xy
 
 
 def aim_setup(base_from_pool, tip_in_tool, cad_origin, impact_z, ball_z, smooth_lift):
     """Read the collision head and cushion geometry used by the active MuJoCo model."""
-    assets = SIM / "assets"
     faces = np.dtype([("normal", "<f4", 3), ("vertices", "<f4", (3, 3)), ("attribute", "<u2")])
-    raw = (assets / "end_tip_v2" / "head.stl").read_bytes()
+    raw = (ASSETS / "end_tip_v2" / "head.stl").read_bytes()
     vertices = np.frombuffer(raw, dtype=faces, offset=84)["vertices"].reshape(-1, 3)
     head = np.array([vertices.min(axis=0), vertices.max(axis=0)]) - tip_in_tool
 
-    table = ET.parse(assets / "mini_pool_table.xml").getroot()
+    table = ET.parse(ASSETS / "mini_pool_table.xml").getroot()
     cushions = []
     for geom in table.findall("worldbody/body/geom"):
         if geom.get("name", "").startswith("billiards_table_cushion_"):

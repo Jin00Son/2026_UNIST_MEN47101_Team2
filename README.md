@@ -77,15 +77,14 @@ uv run --no-project --python 3.14 --with-requirements requirements.txt python -B
 
 ### Run the MuJoCo preview
 
-The integrated GUI needs a Python 3.10 robot worker, the Indy7 runtime and model, and a table calibration file (`.npz`). The runtime lives in `robot/runtime/` in a packaged release, or in the parent project's `src/` and Indy7 model folders in the full project layout.
+The integrated GUI uses the Python 3.10 robot worker in `robot/runtime/` and loads the Indy7, cue tip, and table models from `assets/`. The command below opens the included synthetic calibration and example ball layout.
 
 ```powershell
 conda create -n indy7-230 python=3.10 -y
 conda activate indy7-230
 python -m pip install -r .\robot\requirements.txt
 $robotPython = (Get-Command python).Source
-$points = (Get-ChildItem .\calibration\table_calib_points_*.npz | Sort-Object Name -Descending | Select-Object -First 1).FullName
-uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\run_with_robot.py --robot-python $robotPython --points $points
+uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\run_with_robot.py --robot-python $robotPython --points .\examples\table_demo.npz --state .\examples\table_demo.json --demo-shot 0 1
 ```
 
 Run the commands in the same Conda-activated PowerShell. In the GUI, submit a shot with **Enter**, select a passing route and avoidance mode, and open **MuJoCo Preview**.
@@ -94,14 +93,14 @@ The preview replays the checked arm motion and simulates contact between the tip
 
 ### Operate the robot
 
-Configure the IndyDCP client, controller IP, tool TCP, camera, and table calibration before adding `--real` to the launch command. Hardware mode requests a move to the waiting pose at startup. After the robot reaches the preparation pose, use the final approval control to execute the stroke.
+Configure the IndyDCP client, controller IP, tool TCP, and camera, then launch with a measured table calibration and `--real`. Use the hardware launch command in the setup guide. Hardware mode requests a move to the waiting pose at startup. After the robot reaches the preparation pose, use the final approval control to execute the stroke.
 
 | Guide | Covers |
 | --- | --- |
 | [Setup and reproduction](docs/setup.html) | Python environments, hardware, camera calibration, and table teaching |
 | [GUI operation](docs/operation.html) | Aiming, route review, final approval, recording, and logs |
 
-The guides are in Korean and can be opened locally in a browser. The synthetic calibration walkthrough uses `examples/table_demo.npz` from the packaged release.
+The guides are in Korean and can be opened locally in a browser.
 
 ## 📁 Repository Layout
 
@@ -111,6 +110,8 @@ The guides are in Korean and can be opened locally in a browser. The synthetic c
 | `vision/` | Camera input, ArUco detection, ball tracking, and video capture |
 | `gui/` | Table view, shot planning, and sample ball layouts |
 | `robot/` | Trajectory checks, MuJoCo preview, real robot control, and telemetry |
+| `assets/` | MuJoCo scene, Indy7 URDF, and tool and table meshes |
+| `examples/` | Synthetic table calibration and sample ball positions |
 | `calibration/` | Sample settings and local table calibration |
 | `logs/` | Recorded shots, camera footage, joint data, and TCP traces |
 | `run.py` / `run_with_robot.py` | Basic GUI / integrated robot GUI |
