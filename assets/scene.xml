@@ -1,0 +1,22 @@
+<mujoco model="Indy7">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" integrator="implicitfast" gravity="0 0 -9.81"/>
+  <statistic center="0 0 0.58" extent="1.3"/>
+  <visual>
+    <headlight ambient="0.30 0.30 0.30" diffuse="0.50 0.50 0.50" specular="0.13 0.13 0.13"/>
+    <global azimuth="125" elevation="-18"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.30 0.38 0.46" rgb2="0.09 0.12 0.15"
+             width="256" height="1536"/>
+    <texture name="floor_grid" type="2d" builtin="checker" rgb1="0.21 0.25 0.28"
+             rgb2="0.27 0.32 0.34" width="256" height="256"/>
+    <material name="floor_mat" texture="floor_grid" texrepeat="6 6" reflectance="0.04"/>
+  </asset>
+  <worldbody>
+    <light pos="-1 -1 3" dir="0.25 0.25 -1" diffuse="0.58 0.58 0.58" directional="true"/>
+    <geom name="floor" type="plane" size="2 2 0.05" material="floor_mat"/>
+    <!-- Put static scene props and fixed cameras here. model.py inserts the robot. -->
+  </worldbody>
+  <actuator/>
+</mujoco>

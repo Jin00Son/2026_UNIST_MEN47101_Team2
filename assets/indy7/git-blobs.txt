@@ -1,0 +1,16 @@
+a5454cee15ed9d0dbd125fa53d61612250907992  collision/Indy7_0.stl
+fb49aa45656b8b9b5edf66c94c112eb24fb3ea99  collision/Indy7_1.stl
+92a9312bd8f0bd9f06de744b6a788cf4e4976f12  collision/Indy7_2.stl
+d5b0bc945257d60d8a126b9ab5ec74c7808d6c1d  collision/Indy7_3.stl
+a719c1e3face2aac7dc5efad247d75ad4dc29d8e  collision/Indy7_4.stl
+006427463e5d65fd02a284dfdf07210c38abf23b  collision/Indy7_5.stl
+8460c39beb175153f692f850bd85a2ff21d52829  collision/Indy7_6.stl
+6e1c4ea9ebeac0a32d20b0216fb0cc9c9e0b5948  visual/Indy7_0.stl
+35bd96c6b609240ca564c2615efe3e777dad3f17  visual/Indy7_1.stl
+36029fefa0bcee53b9801458f2ed0cfc4e395527  visual/Indy7_2.stl
+9ca33c0383ed1c655b02dbf8c5e57aeb8e1c8ad4  visual/Indy7_3.stl
+e24eee1211a63710b569dd941a0504dc410aede6  visual/Indy7_4.stl
+827a19785553c8898cf4e86e39fa2c161a044f78  visual/Indy7_5.stl
+6b4839fabf5141369ee800fc42d4ad4d1a40802f  visual/Indy7_6.stl
+691164ef11ff245959663a617e47f4ae8d856258  package.xml
+4ebcc72c610cc9a064861e93610f229a8fa2cbd8  indy7.urdf
