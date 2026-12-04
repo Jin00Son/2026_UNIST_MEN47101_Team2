@@ -7,11 +7,6 @@ import sys
 DEPLOYMENT = Path(__file__).resolve().parents[1]
 RUNTIME = Path(__file__).resolve().parent / "runtime"
 sys.path.insert(0, str(RUNTIME))
-# Keep an existing lab SDK discoverable when running from the full project layout.
-for root in DEPLOYMENT.parents:
-    if (root / "src" / "indy_utils" / "indydcp_client.py").is_file():
-        sys.path.append(str(root))
-        break
 
 CALIBRATION = DEPLOYMENT / "calibration"
 OUTBOX = DEPLOYMENT / "gui" / "outbox"

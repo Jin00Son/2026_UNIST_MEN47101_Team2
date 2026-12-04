@@ -4,6 +4,7 @@ import csv
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
+from importlib import import_module
 import json
 from math import isfinite
 from pathlib import Path
@@ -35,9 +36,12 @@ def indy_dcp_module():
     adapted = sys.modules.get("indy_utils.indydcp_client")
     if adapted is not None:
         return adapted
-    from src.indy_utils import indydcp_client
-
-    return indydcp_client
+    try:
+        return import_module("src.indy_utils.indydcp_client")
+    except ModuleNotFoundError as error:
+        if error.name != "src.indy_utils.indydcp_client":
+            raise
+        raise RuntimeError("Install the controller's IndyDCP client in robot/runtime/src/indy_utils/indydcp_client.py.") from error
 
 
 def check_base_flange(indy):
@@ -55,6 +59,8 @@ def read_pose(indy):
 @contextmanager
 def flange_telemetry(robot_ip):
     """Open an IndyDCP connection with poses expressed at the flange in Base."""
+    if not robot_ip:
+        raise RuntimeError("Set INDY_ROBOT_IP to the controller IP before using hardware mode.")
     indy = indy_dcp_module().IndyDCPClient(robot_ip, "NRMK-Indy7")
     indy.set_timeout_sec(2)
     if not indy.connect():

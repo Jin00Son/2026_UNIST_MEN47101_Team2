@@ -17,9 +17,6 @@ from robot.aiming import AimingConstraints
 from robot.gui_panel import ARM_LIMIT_COLOR, DISTANCE_COLORS, RobotDock
 from src.utils.stroke_geometry import stroke_xy
 
-DEFAULT_ROBOT_PYTHON = Path.home() / "miniconda3" / "envs" / "indy7-230" / "python.exe"
-
-
 class ShotTableView(app.TableView):
     approach_mm = 1000 * cfg.APPROACH_M
     brake_mm = 1000 * cfg.BRAKE_M
@@ -210,7 +207,7 @@ class RecordingVisionLink(app.VisionLink):
 
 
 class RobotWindow(app.MainWindow):
-    def __init__(self, *args, robot_python=DEFAULT_ROBOT_PYTHON, robot_args=(), real=False, **kwargs):
+    def __init__(self, *args, robot_python, robot_args=(), real=False, **kwargs):
         super().__init__(*args, **kwargs)
         flags = ["--real", *robot_args] if real else robot_args
         self.robot_dock = RobotDock(self, robot_python, flags, real)
@@ -298,7 +295,7 @@ class RobotWindow(app.MainWindow):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="run_with_robot.py", add_help=False, allow_abbrev=False)
     parser.add_argument("--real", action="store_true", help="move Indy7 to the waiting pose on startup and enable confirmed shots")
-    parser.add_argument("--robot-python", type=Path, default=DEFAULT_ROBOT_PYTHON, help="Python executable with robot dependencies")
+    parser.add_argument("--robot-python", type=Path, help="Python executable with robot dependencies")
     parser.add_argument("--points", type=Path, help="select table calibration NPZ")
     parser.add_argument("--wait", help="waiting pose (near, high, side)")
     parser.add_argument("--approach-mm", help="acceleration distance in mm")
@@ -308,6 +305,10 @@ def main(argv=None):
     options, gui_args = parser.parse_known_args(argv)
     if "--help" in gui_args or "-h" in gui_args:
         parser.print_help()
+        app.main(gui_args)
+        return
+    if options.robot_python is None:
+        parser.error("Specify --robot-python with the Python executable from the robot environment.")
     worker_args = []
     if options.points is not None:
         worker_args.extend(("--points", str(options.points.expanduser().resolve())))

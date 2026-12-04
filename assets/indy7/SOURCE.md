@@ -9,7 +9,7 @@ Neuromeka의 `indy_description` 패키지 버전 1.0.0에서 **indy7**을 가져
 | `collision/Indy7_{0..6}.stl` | `meshes/indy7/collision/` |
 | `package.xml` | `package.xml` |
 
-권리 표기는 제조사의 패키지 메타데이터를 보존했다. `package.xml`은 라이선스를 **BSD**라고 기재한다. 해당 커밋의 저장소에는 별도 LICENSE 전문과 BSD 세부 변형이 없다. 공식 URDF, STL, 메타데이터는 원본 바이트 그대로이며 `git-blobs.txt`에 상류 Git blob SHA-1을 기록했다. [패키지 라이선스 표기](https://github.com/neuromeka-robotics/indy-ros/blob/7be1222271981e3a59e2ab73ae15792355b2b0e5/src/indy_description/package.xml)
+권리 표기는 제조사의 패키지 메타데이터를 보존했다. `package.xml`은 라이선스를 **BSD**라고 기재한다. 해당 커밋의 저장소에는 별도 LICENSE 전문과 BSD 세부 변형이 없다. URDF의 메시 경로는 로컬 모델 폴더 기준 상대 경로로 바꿨다. `git-blobs.txt`는 원본 URDF, STL, 메타데이터의 상류 Git blob SHA-1을 기록한다. [패키지 라이선스 표기](https://github.com/neuromeka-robotics/indy-ros/blob/7be1222271981e3a59e2ab73ae15792355b2b0e5/src/indy_description/package.xml)
 
 ## 좌표와 관성
 

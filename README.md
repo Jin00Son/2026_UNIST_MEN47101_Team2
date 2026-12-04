@@ -87,7 +87,7 @@ $robotPython = (Get-Command python).Source
 uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\run_with_robot.py --robot-python $robotPython --points .\examples\table_demo.npz --state .\examples\table_demo.json --demo-shot 0 1
 ```
 
-Run the commands in the same Conda-activated PowerShell. In the GUI, submit a shot with **Enter**, select a passing route and avoidance mode, and open **MuJoCo Preview**.
+Run the commands in the same Conda-activated PowerShell. Pass the Python executable from that environment using `--robot-python`. In the GUI, submit a shot with **Enter**, select a passing route and avoidance mode, and open **MuJoCo Preview**.
 
 The preview replays the checked arm motion and simulates contact between the tip, balls, and table. The route check evaluates TCP tracking, joint limits, and singularity margins separately.
 

@@ -14,5 +14,3 @@
   #4   14  green-stripe   x= 21.83  y= 28.47  
   #14   -  ?              x= 17.67  y= 22.13  
   #5    -  cue            x= 27.25  y= 14.22  
-
-저장: C:\Users\gary1\AppData\Local\Temp\claude\564f7cf848cccec7\45c40c72-3d15-4c2b-950c-ad35876c239b\scratchpad\ex\frame_balls.png, C:\Users\gary1\AppData\Local\Temp\claude\564f7cf848cccec7\45c40c72-3d15-4c2b-950c-ad35876c239b\scratchpad\ex\frame_top.png

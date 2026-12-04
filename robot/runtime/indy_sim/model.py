@@ -1,4 +1,4 @@
-"""Build the MuJoCo scene from Neuromeka's pinned, unmodified Indy7 URDF."""
+"""Build the MuJoCo scene from the pinned Neuromeka Indy7 URDF and local meshes."""
 
 from copy import deepcopy
 from pathlib import Path

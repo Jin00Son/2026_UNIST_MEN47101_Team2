@@ -58,7 +58,8 @@ Test-NetConnection -ComputerName $env:INDY_ROBOT_IP -Port 6066</code></pre>
     </tbody>
   </table></div>
   <p>DX와 DY는 마커 중심 간 거리입니다. 교시의 <code>TABLE_POINTS_M</code>과 GUI의 <code>MARKER_DX</code>, <code>MARKER_DY</code>는 m, 비전의 <code>--dx</code>와 <code>--dy</code>는 cm입니다. 바꾼 간격은 세 곳에 함께 반영합니다.</p>
-  <p>장착한 카메라의 <code>mtx</code>, <code>dist</code>와 보정 해상도 <code>image_size_wh</code>를 <code>vision/camera_params.json</code>에 저장합니다. GUI에서 카메라를 찾아 선택한 뒤, <strong>비전 시작</strong>으로 마커와 공 인식을 확인합니다.</p>
+  <p>장착한 카메라의 <code>mtx</code>, 왜곡 계수 <code>dist_k1_k2_p1_p2_k3</code>, 보정 해상도 <code>image_size_wh</code>를 <code>vision/camera_params.json</code>에 저장합니다. GUI에서 카메라를 찾아 선택한 뒤, <strong>비전 시작</strong>으로 마커와 공 인식을 확인합니다.</p>
+  <p>선택 사항인 <code>vision/ball_colors.json</code>으로 공의 기준 색을 지정할 수 있습니다. 파일이 없으면 기본 색상값을 사용합니다.</p>
   <pre><code>uv run --no-project --python 3.14 --with-requirements requirements.txt python -B .\vision\ball_tracker.py --list-cams</code></pre>
 </section>
 
