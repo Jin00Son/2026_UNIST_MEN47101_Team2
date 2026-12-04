@@ -7,22 +7,19 @@
 ## 📸 Project Gallery
 
 <table>
-  <thead>
+  <tbody>
     <tr>
-      <th align="center" width="320">Shot Planning GUI</th>
+      <th align="center" colspan="2">Shot Planning GUI</th>
+    </tr>
+    <tr>
+      <td align="center" colspan="2"><a href="docs/media/shot-planning.gif"><img src="docs/media/shot-planning.gif" alt="Integrated GUI showing the cue ball pulled back to aim the 5-ball at the bottom-right pocket" width="320"></a></td>
+    </tr>
+    <tr>
       <th align="center" width="320">MuJoCo Simulation</th>
       <th align="center" width="320">Hardware Strike</th>
     </tr>
-  </thead>
-  <tbody>
     <tr>
-      <td align="center"><a href="docs/media/shot-planning.gif"><img src="docs/media/shot-planning.gif" alt="Integrated GUI showing the cue ball pulled back to aim the 5-ball at the bottom-right pocket" width="320"></a></td>
       <td align="center" colspan="2"><img src="docs/media/indy7-synced-strike.gif" alt="Synchronized overhead comparison of the MuJoCo simulation and Indy7 hardware sinking the orange 5-ball" width="640"></td>
-    </tr>
-    <tr>
-      <td align="center"><a href="docs/media/shot-planning.png">Open GUI still frame</a></td>
-      <td align="center"><a href="docs/media/mujoco-contacts.gif">Open simulation GIF</a></td>
-      <td align="center"><a href="docs/media/indy7-corner-pocket.gif">Open hardware GIF</a></td>
     </tr>
   </tbody>
 </table>
@@ -47,6 +44,9 @@ We built a camera-guided billiards system around a Neuromeka Indy7. An overhead 
 
 ### Hardware–Software Architecture
 
+![Hardware–software architecture](docs/media/system-architecture.svg)
+
+<!-- Mermaid source for system-architecture.svg
 ```mermaid
 ---
 config:
@@ -77,16 +77,21 @@ flowchart LR
     class V,G,W,M software;
     class P,L data;
 ```
+-->
 
 Amber denotes hardware, green denotes software, and blue denotes stored data.
 
 ### Shot Sequence Diagram
 
+![Shot sequence from aiming to robot return](docs/media/shot-sequence.svg)
+
+<!-- Mermaid source for shot-sequence.svg
 ```mermaid
 ---
 config:
   theme: base
   themeVariables:
+    background: '#ffffff'
     actorBkg: '#eaf6ef'
     actorBorder: '#4c8a72'
     actorTextColor: '#173b2f'
@@ -138,6 +143,7 @@ sequenceDiagram
         W-->>G: Report completion
     end
 ```
+-->
 
 ## 👥 Team
 
