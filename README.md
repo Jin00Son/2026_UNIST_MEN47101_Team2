@@ -46,104 +46,11 @@ We built a camera-guided billiards system around a Neuromeka Indy7. An overhead 
 
 ![Hardware–software architecture](docs/media/system-architecture.svg)
 
-<!-- Mermaid source for system-architecture.svg
-```mermaid
----
-config:
-  theme: base
-  themeVariables:
-    background: '#ffffff'
-    lineColor: '#52645e'
-    edgeLabelBackground: '#ffffff'
-    primaryTextColor: '#18342c'
-    fontFamily: 'system-ui, sans-serif'
-  flowchart:
-    nodeSpacing: 25
-    rankSpacing: 37
----
-flowchart LR
-    C("Overhead camera<br/>ArUco-marked table") -->|Frames| V("Vision tracker<br/>OpenCV + ArUco")
-    V -->|Ball positions| G("Shot GUI<br/>PySide6")
-    G <-->|Shot and status| W("Robot worker<br/>IK + trajectory checks")
-    W <-->|IndyDCP| I("Indy7 arm<br/>Robot controller")
-    P[("Table calibration<br/>NPZ")] --> W
-    W --> M("MuJoCo preview")
-    W --> L[("Run logs")]
-
-    classDef hardware fill:#fff3df,stroke:#be8b42,color:#482d0f,stroke-width:1.5px;
-    classDef software fill:#eaf6ef,stroke:#4c8a72,color:#173b2f,stroke-width:1.5px;
-    classDef data fill:#eff3f8,stroke:#7f91aa,color:#253954,stroke-width:1.5px;
-    class C,I hardware;
-    class V,G,W,M software;
-    class P,L data;
-```
--->
-
 Amber denotes hardware, green denotes software, and blue denotes stored data.
 
 ### Shot Sequence Diagram
 
-![Shot sequence from aiming to robot return](docs/media/shot-sequence.svg)
-
-<!-- Mermaid source for shot-sequence.svg
-```mermaid
----
-config:
-  theme: base
-  themeVariables:
-    background: '#ffffff'
-    actorBkg: '#eaf6ef'
-    actorBorder: '#4c8a72'
-    actorTextColor: '#173b2f'
-    actorLineColor: '#86a397'
-    signalColor: '#364e44'
-    signalTextColor: '#233c32'
-    noteBkgColor: '#fff3df'
-    noteBorderColor: '#be8b42'
-    noteTextColor: '#482d0f'
-    labelBoxBkgColor: '#eff3f8'
-    labelBoxBorderColor: '#7f91aa'
-    labelTextColor: '#253954'
-    loopTextColor: '#253954'
-    fontFamily: 'system-ui, sans-serif'
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    actorMargin: 38
-    messageMargin: 27
-    width: 128
----
-sequenceDiagram
-    actor O as Operator
-    participant G as GUI
-    participant W as Robot worker
-    participant M as MuJoCo
-    participant I as Indy7
-
-    Note over G,W: Camera tracking supplies the table state
-    O->>G: Aim and set power
-    G->>W: Submit shot and ball positions
-    W->>W: Check approach, strike, and return
-    W-->>G: Report passing routes
-    opt Preview a passing combination
-        O->>G: Select route and preview
-        G->>W: Request preview
-        W->>M: Replay the checked trajectory
-    end
-    opt Hardware mode
-        O->>G: Prepare the shot
-        G->>W: Request preparation
-        W->>I: Move to stroke start
-        I-->>W: Report measured pose
-        W->>W: Recheck strike and return
-        W-->>G: Ready for final approval
-        O->>G: Approve the strike
-        G->>W: Send final approval
-        W->>I: Strike and return to waiting pose
-        W-->>G: Report completion
-    end
-```
--->
+![Shot sequence from aiming to robot return](docs/media/shot-sequence.png)
 
 ## 👥 Team
 

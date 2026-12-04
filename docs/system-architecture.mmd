@@ -1,0 +1,28 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: '#ffffff'
+    lineColor: '#52645e'
+    edgeLabelBackground: '#ffffff'
+    primaryTextColor: '#18342c'
+    fontFamily: 'system-ui, sans-serif'
+  flowchart:
+    nodeSpacing: 25
+    rankSpacing: 37
+---
+flowchart LR
+    C("Overhead camera<br/>ArUco-marked table") -->|Frames| V("Vision tracker<br/>OpenCV + ArUco")
+    V -->|Ball positions| G("Shot GUI<br/>PySide6")
+    G <-->|Shot and status| W("Robot worker<br/>IK + trajectory checks")
+    W <-->|IndyDCP| I("Indy7 arm<br/>Robot controller")
+    P[("Table calibration<br/>NPZ")] --> W
+    W --> M("MuJoCo preview")
+    W --> L[("Run logs")]
+
+    classDef hardware fill:#fff3df,stroke:#be8b42,color:#482d0f,stroke-width:1.5px;
+    classDef software fill:#eaf6ef,stroke:#4c8a72,color:#173b2f,stroke-width:1.5px;
+    classDef data fill:#eff3f8,stroke:#7f91aa,color:#253954,stroke-width:1.5px;
+    class C,I hardware;
+    class V,G,W,M software;
+    class P,L data;
