@@ -1,0 +1,14 @@
+/calibration/*
+!/calibration/settings.example.json
+/vision/camera_params.json
+/vision/ball_colors.json
+/gui/outbox/
+/logs/
+/workspace_reports/
+/robot/runtime/src/indy_utils/indydcp_client.py
+/robot/runtime/calibration/
+*.avi
+*.mp4
+__pycache__/
+.pytest_cache/
+.venv/

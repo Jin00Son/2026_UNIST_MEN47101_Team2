@@ -1,0 +1,18 @@
+[17:17:24] 공 15개  (x, y cm / 원점 = 2번 마커)
+  #10   1  yellow-solid   x= 20.00  y= 21.63  
+  #3    2  blue-solid     x= 21.17  y= 19.72  
+  #8    3  red-solid      x= 16.50  y= 20.22  
+  #12   5  orange-solid   x= 19.00  y= 19.80  
+  #13   6  green-solid    x= 23.17  y= 26.38  
+  #6    8  black          x= 22.08  y= 24.47  
+  #7    9  yellow-stripe  x= 36.67  y=  6.30  
+  #1   10  blue-stripe    x= 19.17  y= 24.13  
+  #9   11  red-stripe     x= 26.58  y= 18.97  
+  #15  12  purple-stripe  x= 24.42  y= 22.97  
+  #11  13  orange-stripe  x= 20.50  y= 26.13  
+  #2   13  orange-stripe  x= 24.42  y= 20.55  
+  #4   14  green-stripe   x= 21.83  y= 28.47  
+  #14   -  ?              x= 17.67  y= 22.13  
+  #5    -  cue            x= 27.25  y= 14.22  
+
+저장: C:\Users\gary1\AppData\Local\Temp\claude\564f7cf848cccec7\45c40c72-3d15-4c2b-950c-ad35876c239b\scratchpad\ex\frame_balls.png, C:\Users\gary1\AppData\Local\Temp\claude\564f7cf848cccec7\45c40c72-3d15-4c2b-950c-ad35876c239b\scratchpad\ex\frame_top.png

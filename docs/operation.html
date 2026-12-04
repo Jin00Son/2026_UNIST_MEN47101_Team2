@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GUI 운영 | Indy7 Billiard System</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body><main>
+<header>
+  <nav><a href="../README.md">README</a><a href="setup.html">설치와 재현</a></nav>
+  <h1>조준부터 타격 기록까지</h1>
+  <p>흰 공 위치와 타격 방향을 정하고, 검증된 준비 경로와 회피 방식을 골라 실행합니다.</p>
+  <nav aria-label="페이지 목차"><a href="#aim">조준</a><a href="#review">점검</a><a href="#execution">승인</a><a href="#outputs">기록</a><a href="#errors">오류</a></nav>
+</header>
+
+<section id="aim">
+  <h2>1. 공 배치에서 샷 정하기</h2>
+  <ol>
+    <li>카메라의 <strong>비전 시작</strong>으로 공 배치를 갱신하거나 예제 배치를 엽니다. 오른쪽 로봇 패널의 교시 파일명을 확인합니다.</li>
+    <li>흰 공을 방향의 반대쪽으로 당겼다 놓습니다. 방향은 Pool +X에서 +Y 쪽으로 재는 각도입니다. 방향키로 방향과 세기를 조절할 수 있습니다.</li>
+    <li>오른쪽에서 가속 거리와 감속 거리(XY)를 mm로 입력합니다. 감속 중 상승량과 타격 세기도 직접 지정합니다. 파란 원은 가속 거리, 주황 원은 감속 거리입니다.</li>
+    <li><strong>보내기(Enter)</strong>를 눌러 점검을 시작합니다. 회색 점선의 바깥은 모델에서 흰 공 중심이 최대 도달 범위를 벗어나는 쪽입니다. 해당 위치에서는 공을 로봇 가까이 옮깁니다.</li>
+  </ol>
+  <p class="note">타격점은 흰 공의 중심에서 타격 방향의 뒤쪽으로 공 반지름만큼 떨어진 팁 위치입니다. 가속과 감속 거리는 그 접점을 기준으로 잽니다.</p>
+</section>
+
+<section id="review">
+  <h2>2. 준비 경로와 회피 모드</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>옵션</th><th>동작</th></tr></thead>
+    <tbody>
+      <tr><td><code>direct</code></td><td>가속 시작점 위로 바로 접근한 뒤 하강</td></tr>
+      <tr><td><code>raised</code></td><td>대기 자세에서 상승하고 방향을 잡은 뒤 접근·하강</td></tr>
+      <tr><td><code>cut</code></td><td>직선 감속으로 정지한 뒤 수직 상승</td></tr>
+      <tr><td><code>smooth</code></td><td>타격 후 Z를 올리면서 감속</td></tr>
+    </tbody>
+  </table></div>
+  <p>통과한 조합을 두 개의 선택 상자에서 지정하면 <strong>선택 조합 상세</strong>에 시작·타격·정지 위치, 속도, 저크와 IK 결과가 나옵니다. <strong>MuJoCo 미리보기</strong>로 준비부터 복귀까지 재생합니다. 조준이나 거리를 바꾸면 샷을 다시 보냅니다.</p>
+  <p>MuJoCo 미리보기는 검증된 로봇 궤적을 재생하면서 팁과 공, 공끼리, 공과 테이블 사이의 접촉을 계산합니다. 경로 검증 단계에서는 모델 TCP 추종 오차, 속도, 관절 한계와 특이점 여유를 따로 확인합니다. GUI는 조준 중 팁 외형과 다른 공 및 쿠션 사이의 기하 여유를 계산합니다.</p>
+</section>
+
+<section id="trajectory">
+  <h2>궤적이 계산되는 순서</h2>
+  <pre><code>공 중심 · 방향 · 레벨 · 거리
+  → 타격 접점 · TCP 경로
+  → 경로 거리별 관절각 q(s)
+  → 시간별 관절각 · 각속도 · 각가속도
+  → MuJoCo 점검 → 사용자 승인 → 실기 전송</code></pre>
+  <p>먼저 교시 NPZ의 명목 테이블 점과 Base 기준 팁 점을 서로 대응시킵니다. <code>fit_calibration()</code>은 중심을 뺀 대응점으로 회전을 최소자승으로 구하고, 두 중심을 맞추는 평행이동을 더해 Pool→Base 변환을 만듭니다.</p>
+  <p>타격 접점의 경로 거리를 <code>s = 0</code>으로 둡니다. 직선 구간에서 거리 <code>L</code>과 목표 속도 <code>v</code>를 정하면 대칭 삼각형 가속도의 구간 시간은 <code>2L/v</code>, 최대 저크 크기는 <code>v³/L²</code>입니다. <code>smooth</code>는 수평 전진에 상승을 더하고 감속 계산에 곡선의 호 길이를 씁니다.</p>
+  <p>경로를 최대 1 mm 간격으로 샘플링하고 직전 관절각을 다음 IK의 초기값으로 씁니다. <code>CubicSpline</code>으로 <code>q(s)</code>를 이어 그 미분을 계산합니다. 시간당 각속도는 <code>q′(s)·ṡ</code>, 각가속도는 <code>q″(s)·ṡ² + q′(s)·s̈</code>입니다. 준비와 복귀는 Task 이동으로, 타격은 이 관절 샘플로 전송됩니다.</p>
+</section>
+
+<section id="execution">
+  <h2>3. 실기에서 승인하고 복귀</h2>
+  <ol>
+    <li>실측 교시 파일을 선택한 <code>--real</code> 모드에서 대기 자세 도착을 확인합니다. 조준한 샷을 보내고 통과한 조합을 검토합니다.</li>
+    <li><strong>준비 자세로 이동</strong>을 누르면 팁이 시작점 위로 접근한 후 내려갑니다. 도착 점검이 끝나면 <strong>타격 최종 승인</strong>이 활성화됩니다.</li>
+    <li>영상이 필요하면 카메라를 실행하고 <strong>카메라 녹화</strong>를 선택합니다. 승인 후 첫 프레임 저장을 확인하고 사전 기록 구간을 거쳐 타격합니다.</li>
+    <li>설정한 회피 동작 뒤에 자동 복귀합니다. 진행 상태와 저장 위치는 <strong>동작 로그</strong>에서 확인합니다.</li>
+  </ol>
+</section>
+
+<section id="outputs">
+  <h2>4. 저장되는 결과</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>경로</th><th>내용</th></tr></thead>
+    <tbody>
+      <tr><td><code>calibration/table_calib_points_*.npz</code></td><td>테이블 교시점과 측정 자세</td></tr>
+      <tr><td><code>gui/outbox/shot_command.json</code></td><td>마지막으로 보낸 샷 요청</td></tr>
+      <tr><td><code>gui/outbox/shot_log.jsonl</code></td><td>공 배치와 샷 요청 이력</td></tr>
+      <tr><td><code>logs/&lt;승인 시각&gt;/shot.json</code></td><td>승인한 샷과 준비·회피 조합</td></tr>
+      <tr><td><code>logs/&lt;승인 시각&gt;/camera.avi</code>, <code>camera_frames.csv</code></td><td>녹화 선택 시 영상과 PC 캡처 시각</td></tr>
+      <tr><td><code>logs/&lt;승인 시각&gt;/hardware_results/</code>, <code>return_joints.csv</code></td><td>수집한 타격과 복귀 관절 기록</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="errors">
+  <h2>5. 점검이 막힐 때</h2>
+  <ul>
+    <li><strong>교시 파일을 찾을 수 없음</strong>이면 최근 교시 NPZ가 <code>calibration/</code>에 있는지, <code>--points</code>가 맞는지 확인합니다.</li>
+    <li><strong>특이점 여유 부족</strong> 또는 <strong>IK 해 없음</strong>이면 공 위치나 방향을 바꾸고 다시 점검합니다. 로그에 나타나는 준비 경로와 관절 번호도 확인합니다.</li>
+    <li><strong>타격 최종 승인</strong>을 누를 수 없으면 실기 모드인지, 준비 이동이 완료됐는지, 선택한 조합이 통과했는지 확인합니다.</li>
+    <li><strong>실기 오류</strong>가 표시되면 Conty에서 원인과 현재 자세를 확인합니다. 복구 후 GUI의 <strong>대기 자세로 이동</strong>으로 재시작합니다.</li>
+  </ul>
+</section>
+</main></body>
+</html>

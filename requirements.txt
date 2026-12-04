@@ -1,0 +1,4 @@
+numpy==2.5.5
+opencv-python==5.1.0.95
+PySide6-Essentials==6.12.0
+pygrabber==0.2; sys_platform == "win32"
