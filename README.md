@@ -6,6 +6,10 @@
 
 ## 📸 Project Gallery
 
+[Watch the project presentation (MP4, 3:09)](docs/media/project_presentation.mp4)
+
+Video editing by Lee Ye-na (이예나).
+
 <table>
   <tbody>
     <tr>

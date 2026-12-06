@@ -9,6 +9,7 @@
 /robot/runtime/calibration/
 *.avi
 *.mp4
+!/docs/media/project_presentation.mp4
 __pycache__/
 .pytest_cache/
 .venv/
