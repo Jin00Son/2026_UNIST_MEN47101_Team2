@@ -102,6 +102,27 @@ Configure the IndyDCP client, controller IP, tool TCP, and camera, then launch w
 
 The guides are in Korean and can be opened locally in a browser.
 
+### Auto-aim (optional)
+
+Press **A** in either GUI to aim at the easiest pot, and **N** to step through the other candidates. The choice is plain geometry in `gui/shot_select.py`, so it needs no account, key, or network. It only sets the aim: sending the shot and approving robot motion stay manual. Nothing is chosen while a ball is moving or undetected.
+
+```powershell
+python .\auto_shot.py --state .\gui\sample_tracker.txt      # same selection without a window
+```
+
+A language model can optionally pick among the computed candidates from a spoken-style request such as "the green ball". Start the GUI or `auto_shot.py` with `--llm <backend>`; without that flag no model is ever called.
+
+| Backend | Credential, supplied by each person on their own computer |
+| --- | --- |
+| `claude-cli` | That person's own Claude Code login (`claude`, then `/login`) |
+| `anthropic` | `ANTHROPIC_API_KEY` environment variable |
+| `gemini` / `groq` / `openrouter` | `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` environment variable |
+| `ollama` | None. The model runs locally |
+
+How it attaches to the existing flow is drawn in [docs/auto-aim.html](docs/auto-aim.html) (Korean). It is a side experiment with language models, not a core part of the system.
+
+The repository holds no credentials and reads none from files. Do not commit keys or share one person's login or key with the team: on a shared computer, run without `--llm` or sign out with `/logout` afterwards.
+
 ## 📁 Repository Layout
 
 | Path | Purpose |

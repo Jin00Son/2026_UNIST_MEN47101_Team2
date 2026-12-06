@@ -12,3 +12,7 @@
 __pycache__/
 .pytest_cache/
 .venv/
+# API keys and other local secrets never go in the repository
+.env
+.env.*
+*.key

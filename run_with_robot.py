@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QProcess, QRectF, Qt, Signal
+from PySide6.QtCore import QProcess, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QShortcut
 from PySide6.QtWidgets import QMessageBox
 
@@ -97,6 +97,10 @@ class ShotTableView(app.TableView):
         if not cut or not smooth:
             return False, None
         return True, cut if cut == smooth else f"{cut} · {smooth}"
+
+    def shot_blocked(self, phi, level):
+        # Auto-aim asks with the same rule that enables the send button. Tip clearance does not depend on level.
+        return self.swing_block(phi)
 
     def keyPressEvent(self, event):
         key = event.key()
@@ -228,6 +232,15 @@ class RobotWindow(app.MainWindow):
             "error": "공 위치 접근 점검 실패",
         }[result["status"]]
 
+    def auto_allowed(self, automatic):
+        # Aiming while a submitted shot is being prepared or struck would show one shot and execute another.
+        dock = getattr(self, "robot_dock", None)
+        if dock is None:
+            return True, None
+        if dock.phase == "waiting" or (dock.phase == "review" and not automatic):
+            return True, None
+        return False, dock.status.text() or "로봇이 대기 상태가 아닙니다."
+
     def on_send(self):
         focus = self.focusWidget()
         if focus is not None and isinstance(self.sender(), QShortcut):
@@ -273,6 +286,10 @@ class RobotWindow(app.MainWindow):
         if blocked != self.view.workspace_blocked:
             self.view.workspace_blocked = blocked
             self.view.update()
+        if blocked and self.auto_set is not None:
+            # The arm cannot reach this auto-aimed shot. Try the next candidate once this update has finished.
+            aimed, message = self.auto_set, self._workspace_message(result)
+            QTimer.singleShot(0, lambda: self.auto_skip(message) if self.auto_set == aimed else None)
         if command is not None:
             message = self._workspace_message(result) if self.robot_dock.accepts_shot else self.robot_dock.status.text()
             if message:

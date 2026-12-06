@@ -8,6 +8,8 @@ app.py - MEN471 당구 샷 시스템 GUI (PySide6). 보통은 상위 폴더의 r
   python app.py --random                     # 가짜 비전 (무작위 배치)
   python app.py --screenshot out.png --demo-shot 10 3      # 창 없이 그림만 저장 (PHI, 세기 레벨 1~5)
   python app.py --view opposite              # 맞은편에서 본 화면으로 시작 (robot / right / opposite / left)
+  python app.py --auto-aim                   # 시작할 때 가장 넣기 쉬운 공으로 자동 조준 (A 키와 같음)
+  python app.py --llm claude-cli             # "5번 공 넣어줘" 같은 요청을 AI가 후보 중에서 고르게 (llm_pick.py)
 
 비전 넣는 법 (비전 = ../vision/ball_tracker.py, 공 이름은 트래커 규칙 그대로: messages.py 참고)
   - [비전 시작] 버튼 / --dev: GUI가 트래커를 실행하고 표준출력을 실시간으로 받는다 (VisionLink).
@@ -24,6 +26,9 @@ app.py - MEN471 당구 샷 시스템 GUI (PySide6). 보통은 상위 폴더의 r
   흰 공이 여러 개 검출되면 누른 흰 공을 친다
   ← →  방향 0.5° (Shift 0.1°)     ↑ ↓  세기 레벨 ±1 (1~5 밖으로는 안 감)
   Enter  보내기 (outbox/shot_command.json)     Esc  샷 취소
+  A  자동 조준: 흰 공으로 가장 넣기 쉬운 공을 계산해 조준만 한다 (shot_select.py). N  다음 후보
+    보내기는 사람이 Enter로 한다. 공이 움직이는 중이거나 안 보이는 공이 있으면 조준하지 않는다 (정지 상태에서만).
+    [공이 멈추면 자동으로 조준]을 켜면 실시간 비전에서 공이 멈출 때마다 알아서 조준해 둔다.
   보는 위치 (테이블 위 버튼, 또는 테이블을 누르고 V): 내가 선 쪽이 화면 아래로 오게 90°씩 돌린다.
     위에서 내려다본 그림이라 돌리기만 하고 거울처럼 뒤집지는 않는다. 좌표·출력({T})은 그대로.
   출력에는 스트로크 길이가 없다 (로봇 제어 파트가 정함). 레벨은 항상 1~5 정수.
@@ -37,6 +42,7 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 
 import shiboken6
@@ -45,12 +51,14 @@ from PySide6.QtCore import (QFileSystemWatcher, QObject, QPointF, QProcess, QPro
 from PySide6.QtGui import (QColor, QFont, QFontDatabase, QKeySequence, QPainter, QPainterPath, QPen,
                            QPolygonF, QShortcut)
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QGridLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit, QProgressBar,
-                               QPushButton, QSizePolicy, QVBoxLayout, QWidget)
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPlainTextEdit,
+                               QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget)
 
 import clearance as clr
+import llm_pick
 import messages as msg
 import physics
+import shot_select as sel
 import table_geometry as tg
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -68,6 +76,7 @@ GRAY = QColor('#888780')
 WARN = QColor('#C62828')
 FREE_COLOR = QColor('#2E9E5B')    # 칠 수 있는 방향 호
 BLOCK_COLOR = QColor('#D7263D')   # 칠 수 없는 방향 호
+AUTO_HINT = '자동 조준 (A): 흰 공으로 가장 넣기 쉬운 공을 찾아 조준만 해요. 보내기는 Enter'
 
 # 보는 위치 = 테이블 어느 쪽에 서서 내려다본 화면인가: (key, 이름, 가까운 마커, 화면 위쪽이 가리키는 {T} 방향)
 #   그 사람이 바라보는 쪽이 화면 위, 그 사람의 오른쪽이 화면 오른쪽. 순서 = 테이블을 한 바퀴 도는 순서 (V 키).
@@ -200,6 +209,7 @@ class TableView(QWidget):
     shotChanged = Signal()
     notice = Signal(str, bool)       # (문구, 경고인가)
     viewChanged = Signal(str)        # 보는 위치 key (VIEWS)
+    autoRequested = Signal(int)      # 자동 조준 요청 (0 = 가장 쉬운 샷, 1 = 다음 후보)
 
     def __init__(self):
         super().__init__()
@@ -327,6 +337,14 @@ class TableView(QWidget):
             return False, None
         return clr.blocked_phi((cue.x, cue.y), self._others(), phi, radius=self.back_radius())
 
+    def shot_blocked(self, phi, level):
+        """자동 조준용: 방향 phi를 세기 level로 칠 수 없나 -> (막혔나, 이유).
+        지금 정해 둔 샷과 상관없이, 그 레벨에서 큐가 출발하는 거리로 검사한다"""
+        cue = self.cue
+        if cue is None:
+            return False, None
+        return clr.blocked_phi((cue.x, cue.y), self._others(), phi, radius=clr.back_dist(level))
+
     def clearance_info(self):
         """shot_log용: 칠 수 있는 phi 구간. 흰 공이 없으면 None"""
         if self.cue is None:
@@ -422,6 +440,9 @@ class TableView(QWidget):
         if e.key() == Qt.Key_V and not self.dragging:     # 보는 위치 돌리기 (샷은 그대로)
             self.next_view()
             self.notice.emit('보는 위치: %s (V로 다음 위치)' % self.view_name, False)
+            return
+        if e.key() in (Qt.Key_A, Qt.Key_N) and not self.dragging:     # 자동 조준 / 다음 후보
+            self.autoRequested.emit(0 if e.key() == Qt.Key_A else 1)
             return
         if not self.has_shot or self.dragging:
             return super().keyPressEvent(e)
@@ -666,10 +687,24 @@ def _value_label():
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, state=None, warnings=(), follow=False, dev=None):
+    llmDone = Signal(object, object)         # (llm_pick.Choice, 물어볼 때의 상황) - 다른 스레드에서 옴
+
+    def __init__(self, state=None, warnings=(), follow=False, dev=None, llm=None):
         super().__init__()
         self.setWindowTitle('MEN471 당구 샷 시스템')
         self.view = TableView()
+        self.llm = llm                       # llm_pick.pick에 넘길 값 {'backend', 'model', 'base_url'} (None = AI 안 씀)
+        self.auto_shots = []                 # 마지막 자동 조준의 후보 (쉬운 순, 큐 자리가 없는 것은 뺌)
+        self.auto_all = []                   # 그때의 후보 전부 (AI에게 보여 줄 때 씀)
+        self.auto_index = 0
+        self.auto_for = None                 # 후보를 계산한 (TableState, 흰 공 key)
+        self.auto_set = None                 # 자동 조준이 정한 (phi, 레벨). 사람이 샷을 바꾸면 None
+        self.auto_hold = None                # 사람이 샷을 보내거나 비운 때의 TableState: 공이 움직여야 다시 자동 조준
+        self.still = sel.StillGate()         # 실시간 프레임이 멈췄나
+        self._had_shot = False
+        self._loading = False                # 새 공 배치를 넣는 중 (샷이 비워져도 사람이 비운 것이 아님)
+        self._llm_busy = False
+        self.llmDone.connect(self.on_llm_done)
         self.outbox = None                   # 보내기 폴더 (None = gui/outbox). 테스트에서 바꿈
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self.on_file_changed)
@@ -782,7 +817,7 @@ class MainWindow(QMainWindow):
 
         help_ = QLabel('흰 공을 누른 채 뒤로 당겼다 놓기 (3 cm마다 세기 +1)\n← → 방향 0.5° (Shift 0.1°)\n'
                        '↑ ↓ 세기 레벨 ±1 (%d~%d)\nEnter 보내기 (보내면 샷을 비우고 실시간으로)   Esc 취소\n'
-                       'V 보는 위치 돌리기 (테이블 위 버튼과 같음)' % (physics.LEVEL_MIN, physics.LEVEL_MAX))
+                       'A 자동 조준 · N 다음 후보 · V 보는 위치 돌리기' % (physics.LEVEL_MIN, physics.LEVEL_MAX))
         help_.setStyleSheet('color: #5F5E5A')
         v.addWidget(help_)
         v.addStretch(1)
@@ -807,8 +842,42 @@ class MainWindow(QMainWindow):
         self.view_group.idClicked.connect(lambda i: self.view.set_view(VIEWS[i][0]))
         self.view.viewChanged.connect(self.on_view_changed)
 
+        # 자동 조준 (테이블 그림 위 둘째 줄): 오른쪽 패널은 이미 화면 높이를 다 쓰므로 여기에 둔다
+        auto_bar = QHBoxLayout()
+        self.btn_auto = QPushButton('자동 조준 (A)')
+        self.btn_auto.setToolTip('흰 공으로 가장 넣기 쉬운 공을 계산해 조준만 해요 (shot_select.py). 보내기는 Enter')
+        self.btn_next = QPushButton('다음 후보 (N)')
+        self.chk_auto = QCheckBox('공이 멈추면 자동으로 조준')
+        self.chk_auto.setToolTip('실시간 비전에서 공이 모두 멈출 때마다 가장 쉬운 샷으로 조준해 둬요. 보내기는 Enter')
+        for b in (self.btn_auto, self.btn_next, self.chk_auto):
+            b.setFocusPolicy(Qt.NoFocus)                 # 눌러도 테이블이 키보드를 계속 받게
+            auto_bar.addWidget(b)
+        self.btn_auto.clicked.connect(lambda: self.auto_aim(0))
+        self.btn_next.clicked.connect(lambda: self.auto_aim(1))
+        auto_bar.addStretch(1)
+        self.edit_ask = self.btn_ask = None
+        if llm:
+            self.edit_ask = QLineEdit()
+            self.edit_ask.setPlaceholderText('AI에게 요청 (예: 5번 공 넣어줘)')
+            self.edit_ask.setMinimumWidth(220)
+            self.edit_ask.setFocusPolicy(Qt.ClickFocus)  # 눌렀을 때만 글자 입력: 처음 키보드는 테이블이 받게
+            self.edit_ask.returnPressed.connect(self.on_ask_llm)
+            self.btn_ask = QPushButton('AI 선택')
+            self.btn_ask.setToolTip('AI(%s)가 계산된 후보 중 하나를 골라요. 각도·세기는 계산값 그대로' % llm['backend'])
+            self.btn_ask.setFocusPolicy(Qt.NoFocus)
+            self.btn_ask.clicked.connect(self.on_ask_llm)
+            auto_bar.addWidget(self.edit_ask)
+            auto_bar.addWidget(self.btn_ask)
+        self.lbl_auto = QLabel(AUTO_HINT)
+        self.lbl_auto.setWordWrap(True)
+        self.lbl_auto.setStyleSheet('color: #5F5E5A')
+        self.lbl_auto.setFixedHeight(2 * self.lbl_auto.fontMetrics().lineSpacing() + 4)
+        self.lbl_auto.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+
         left = QVBoxLayout()
         left.addLayout(bar)
+        left.addLayout(auto_bar)
+        left.addWidget(self.lbl_auto)
         left.addWidget(self.view, 1)
         central = QWidget()
         h = QHBoxLayout(central)
@@ -818,6 +887,7 @@ class MainWindow(QMainWindow):
 
         self.view.shotChanged.connect(self.on_shot_changed)
         self.view.notice.connect(self.say)
+        self.view.autoRequested.connect(self.auto_aim)
         for key in (Qt.Key_Return, Qt.Key_Enter):
             QShortcut(QKeySequence(key), self, activated=self.on_send)
         QShortcut(QKeySequence.Paste, self, activated=self.on_paste)
@@ -825,6 +895,7 @@ class MainWindow(QMainWindow):
         if state is not None:
             self.load_state(state, warnings)
         self.resize(1200, 820)
+        self.view.setFocus()                             # ← → ↑ ↓ Enter A N V 는 테이블이 받는다
 
     def closeEvent(self, e):
         self.vision.stop()                   # 트래커도 끝냄 (밝기 복구까지)
@@ -897,15 +968,27 @@ class MainWindow(QMainWindow):
     # ---- 입력 ----
     def offer_state(self, state, warnings):
         """새 입력(실시간 비전·자동 갱신 파일). 조준 중이면 보류했다가 샷을 취소하면 반영"""
+        still = self.still.feed(state)
+        auto = self.chk_auto.isChecked()
+        if (auto and self.auto_set is not None and self.view.has_shot and not self.view.dragging
+                and sel.moved(state, self.view.state)):
+            self._loading = True                         # 자동으로 잡아 둔 샷인데 공이 움직였음: 샷을 버리고 새 프레임을 따라감
+            self.view.clear_shot()
+            self._loading = False
+            self.say('공이 움직여서 자동 조준을 취소했어요. 멈추면 다시 조준해요', False)
         if self.view.dragging or self.view.has_shot:
             self.pending = (state, warnings)
             self.say('새 비전 프레임이 있어요. Esc로 샷을 취소하면 갱신돼요', False)
         else:
             self.load_state(state, warnings, quiet=True)
+            if auto and still and (self.auto_hold is None or sel.moved(state, self.auto_hold)):
+                self.auto_aim(0, quiet=True)
 
     def load_state(self, state, warnings, quiet=False):
         self.pending = None
+        self._loading = True
         self.view.set_state(state)
+        self._loading = False
         name = os.path.basename(state.source) or state.source
         frame = ('프레임 %s · ' % state.stamp) if state.stamp else ''
         self.lbl_src.setText('출처: %s\n%s공 %d개 (흰 공 %d개)' % (name, frame, len(state.balls),
@@ -970,6 +1053,146 @@ class MainWindow(QMainWindow):
             return
         self.load_state(state, warnings, quiet)
 
+    # ---- 자동 조준 ----
+    def _auto_candidates(self, quiet=False):
+        """지금 공 배치의 후보를 계산해 둔다 (같은 배치·같은 흰 공이면 다시 계산하지 않음). 계산할 수 없으면 False"""
+        view = self.view
+        if view.state is None or view.dragging:
+            return False
+        problems = sel.still_problems(view.state)
+        if not problems and view.cue_key is None:
+            problems = ['흰 공이 여러 개: 칠 흰 공을 먼저 누르세요']
+        if problems:
+            self.lbl_auto.setText('조준 안 함: %s' % '; '.join(problems))
+            self.lbl_auto.setStyleSheet('color: %s' % WARN.name())
+            if not quiet:
+                self.say('자동 조준 불가 (공이 멈춘 뒤 다시): %s' % '; '.join(problems), True)
+            return False
+        key = (view.state, view.cue_key)
+        if self.auto_for is None or self.auto_for[0] is not key[0] or self.auto_for[1] != key[1]:
+            self.auto_all = sel.rank_shots(view.state, cue_key=view.cue_key, blocked=view.shot_blocked)
+            self.auto_shots = [sh for sh in self.auto_all if sh.status != sel.BLOCKED]
+            self.auto_for, self.auto_index = key, 0
+        return True
+
+    def auto_allowed(self, automatic):
+        """지금 자동 조준을 해도 되나 -> (되나, 안 되는 이유). automatic = 사람이 누른 것이 아니라 [공이 멈추면 자동으로]가 부름.
+        로봇 통합 GUI(run_with_robot.RobotWindow)가 로봇 상태에 따라 막는다"""
+        return True, None
+
+    def auto_aim(self, step=0, quiet=False):
+        """가장 넣기 쉬운 샷으로 조준만 한다 (step = 1: 다음 후보). 보내기는 사람이 Enter. 조준했으면 True"""
+        ok, why = self.auto_allowed(automatic=quiet)
+        if not ok:
+            if not quiet:
+                self.say('지금은 자동 조준을 할 수 없어요: %s' % why, True)
+            return False
+        if self.view.dragging:
+            return False
+        if self.pending is not None and self.view.has_shot:
+            self._loading = True                         # 조준 중이라 보류해 둔 새 프레임이 있음: 그 배치로 계산
+            self.view.clear_shot()                       # (on_shot_changed가 보류한 프레임을 불러옴)
+            self._loading = False
+        fresh = self.auto_for is None or self.auto_for[0] is not self.view.state
+        if not self._auto_candidates(quiet):
+            return False
+        if not self.auto_shots:
+            n = len(self.auto_all)
+            text = ('바로 넣을 수 있는 공이 없어요' if not n else
+                    '넣을 수 있는 공 %d개 모두 큐가 들어갈 자리가 없어요' % n)
+            self.lbl_auto.setText(text)
+            self.lbl_auto.setStyleSheet('color: %s' % WARN.name())
+            if not quiet:
+                self.say(text, True)
+            return False
+        if step == 0 or fresh:
+            self.auto_index = 0
+        else:
+            self.auto_index = (self.auto_index + 1) % len(self.auto_shots)
+        self._apply_auto()
+        return True
+
+    def _apply_auto(self, note=''):
+        sh = self.auto_shots[self.auto_index]
+        self.view.set_shot(sh.phi, sh.level)
+        self.auto_set = (self.view.phi, self.view.level)
+        text = '%d / %d · %s → %s 포켓 · 성공 %d%% · 여유 ±%.2f° · 두께 %.0f°' % (
+            self.auto_index + 1, len(self.auto_shots), sh.label, self.view.pocket_name(sh.pocket),
+            round(100 * sh.prob), sh.margin_deg, sh.cut_deg)
+        if not sh.ok:
+            text += ' · 주의: %s%s' % (sel.STATUS_KR[sh.status], (' (%s)' % sh.note) if sh.note else '')
+        if note:
+            text += '\n' + note
+        self.lbl_auto.setText(text)
+        self.lbl_auto.setStyleSheet('color: %s' % (FREE_COLOR if sh.ok else WARN).name())
+        self.say('자동 조준: %s. Enter로 보내기, N으로 다음 후보' % sh.label, not sh.ok)
+
+    def auto_skip(self, why):
+        """지금 자동 조준한 후보를 쓸 수 없음 (로봇이 그 자리에 못 감 등): 후보에서 빼고 다음 후보로 조준"""
+        if self.auto_set is None or not self.auto_shots or self.view.dragging:
+            return
+        sh = self.auto_shots.pop(self.auto_index)
+        if not self.auto_shots:
+            self._loading = True
+            self.view.clear_shot()
+            self._loading = False
+            text = '자동 조준한 샷을 칠 수 없어요 (%s: %s). 남은 후보 없음' % (sh.label, why)
+            self.lbl_auto.setText(text)
+            self.lbl_auto.setStyleSheet('color: %s' % WARN.name())
+            self.say(text, True)
+            return
+        self.auto_index %= len(self.auto_shots)
+        self._apply_auto('앞 후보 제외 (%s: %s)' % (sh.label, why))
+
+    def on_ask_llm(self):
+        """AI가 계산된 후보 중 하나를 고른다 (다른 스레드에서 물어보고 답이 오면 on_llm_done)"""
+        ok, why = self.auto_allowed(automatic=False)
+        if not ok:
+            self.say('지금은 자동 조준을 할 수 없어요: %s' % why, True)
+            return
+        if self.llm is None or self._llm_busy or not self._auto_candidates():
+            return
+        if not any(sh.ok for sh in self.auto_all):
+            self.say('AI에게 줄 후보가 없어요 (칠 수 있는 샷 없음)', True)
+            return
+        shots, ask = list(self.auto_all), self.edit_ask.text()
+        asked = (self.view.state, self.view.cue_key, self.view.phi, self.view.level)    # 물어볼 때의 상황
+        self._llm_busy = True
+        self.btn_ask.setEnabled(False)
+        self.say('AI(%s)가 후보를 고르는 중...' % self.llm['backend'])
+
+        def work():
+            try:
+                choice = llm_pick.pick(shots, ask, **self.llm)
+            except Exception as e:                       # 무슨 일이 나도 답은 돌려준다 (버튼이 잠긴 채 남지 않게)
+                top = next((sh for sh in shots if sh.ok), None)
+                choice = llm_pick.Choice(top, '계산 1순위 (가장 쉬운 샷)', 'fallback', '%s: %s' % (type(e).__name__, e))
+            try:
+                self.llmDone.emit(choice, asked)
+            except RuntimeError:                         # 그 사이 창이 닫혔음
+                pass
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_llm_done(self, choice, asked):
+        self._llm_busy = False
+        self.btn_ask.setEnabled(True)
+        view = self.view
+        now = (view.state, view.cue_key, view.phi, view.level)
+        same = all(a is b or a == b for a, b in zip(asked, now))     # 공 배치, 칠 흰 공, 그때 화면의 샷이 그대로인가
+        if (not same or view.dragging or self.auto_for is None or self.auto_for[0] is not view.state
+                or self.auto_for[1] != view.cue_key or not self.auto_allowed(automatic=False)[0]):
+            self.say('그 사이 공 배치·조준·로봇 상태가 바뀌어서 AI 답을 버렸어요. 다시 물어보세요', True)
+            return
+        if choice.shot is None or choice.shot not in self.auto_shots:
+            self.lbl_auto.setText('AI: %s' % choice.reason)
+            self.lbl_auto.setStyleSheet('color: %s' % WARN.name())
+            self.say('AI가 고른 샷이 없어요: %s' % choice.reason, True)
+            return
+        self.auto_index = self.auto_shots.index(choice.shot)
+        self.view.setFocus()                             # 이제 Enter는 보내기
+        note = ('AI: %s' % choice.reason) if choice.source == 'llm' else 'AI 실패 → 계산 1순위 (%s)' % choice.error
+        self._apply_auto(note)
+
     # ---- 샷 ----
     def command(self):
         """지금 샷의 shot_command (샷이 없으면 None)"""
@@ -980,6 +1203,13 @@ class MainWindow(QMainWindow):
 
     def on_shot_changed(self):
         pred = self.view.pred
+        had, self._had_shot = self._had_shot, pred is not None
+        if self.auto_set is not None and (pred is None or (self.view.phi, self.view.level) != self.auto_set):
+            self.auto_set = None                         # 사람이 샷을 바꾸거나 비웠음: 이제 자동 조준한 샷이 아님
+            self.lbl_auto.setText(AUTO_HINT)
+            self.lbl_auto.setStyleSheet('color: #5F5E5A')
+        if pred is None and had and not self._loading:
+            self.auto_hold = self.view.state             # 사람이 샷을 보내거나 비웠음: 공이 움직이기 전에는 다시 조준 안 함
         if pred is None:
             for lab in self.val.values():
                 lab.setText('-')
@@ -1010,9 +1240,13 @@ class MainWindow(QMainWindow):
         self.btn_send.setEnabled(not blocked)
 
     def on_send(self):
+        if (self.edit_ask is not None and self.edit_ask.hasFocus()
+                and isinstance(self.sender(), QShortcut)):      # 요청 칸에서 누른 Enter는 보내기가 아니라 AI에게 묻기
+            self.on_ask_llm()
+            return
         cmd = self.command()
         if cmd is None:
-            self.say('흰 공을 먼저 당겨서 샷을 정하세요', True)
+            self.say('흰 공을 먼저 당겨서 샷을 정하세요 (A: 자동 조준)', True)
             return
         blocked, why = self.view.swing_block()
         if blocked:                                      # 큐가 들어갈 자리가 없는 방향은 보내지 않음
@@ -1068,6 +1302,12 @@ def main(argv=None):
     ap.add_argument('--view', choices=VIEW_KEYS, default=VIEW_KEYS[0],
                     help='보는 위치: robot = 로봇 쪽 (기본), right = 로봇 오른쪽 끝, opposite = 맞은편, '
                          'left = 로봇 왼쪽 끝. 창에서 버튼이나 V로도 바꿈')
+    ap.add_argument('--auto-aim', action='store_true', help='시작할 때 가장 넣기 쉬운 공으로 자동 조준 (A 키와 같음)')
+    ap.add_argument('--auto', action='store_true', help='[공이 멈추면 자동으로 조준]을 켜고 시작 (실시간 비전)')
+    ap.add_argument('--llm', choices=llm_pick.BACKENDS,
+                    help='AI가 후보 중 하나를 고르는 칸을 켬 (예: claude-cli, ollama, gemini). 없으면 계산만')
+    ap.add_argument('--llm-model', help='AI 모델 이름 (백엔드마다 기본값 있음)')
+    ap.add_argument('--llm-url', help='OpenAI 호환 서버 주소 (예: http://localhost:11434/v1)')
     a = ap.parse_args(argv)
 
     if a.screenshot:
@@ -1087,11 +1327,15 @@ def main(argv=None):
             print('비전 데이터를 읽지 못해 가짜 배치로 시작: %s' % e)
             state, warnings = msg.random_table_state(), []
 
-    w = MainWindow(state, warnings, follow=a.follow, dev=a.dev)
+    llm = dict(backend=a.llm, model=a.llm_model, base_url=a.llm_url) if a.llm else None
+    w = MainWindow(state, warnings, follow=a.follow, dev=a.dev, llm=llm)
     w.chk_camwin.setChecked(not a.no_camera_window)
+    w.chk_auto.setChecked(a.auto)
     w.view.set_view(a.view)
     if a.demo_shot:
         w.view.set_shot(*a.demo_shot)
+    elif a.auto_aim:
+        w.auto_aim(0)
     if a.screenshot:
         w.show()
         app.processEvents()
